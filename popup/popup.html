@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html data-theme="dark">
+  <head>
+    <meta charset="utf-8">
+    <title>ETI Validator</title>
+    <link rel="icon" href="../icon.png" type="image/png">
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap');
+      
+      :root {
+        /* Tema Claro Premium */
+        --bg-main: #f8fafc;
+        --glass-bg: rgba(255, 255, 255, 0.75);
+        --glass-border: rgba(255, 255, 255, 0.6);
+        --glass-shadow: 0 12px 40px rgba(148, 163, 184, 0.15);
+        --text-main: #0f172a;
+        --text-muted: #64748b;
+        --accent: #4f46e5;
+        --accent-gradient: linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%);
+        --btn-bg: rgba(255, 255, 255, 0.9);
+        --btn-hover: rgba(255, 255, 255, 1);
+        --btn-text: #1e293b;
+        --card-inner: rgba(255, 255, 255, 0.6);
+        --circle-bg: rgba(255,255,255,0.9);
+      }
+      
+      [data-theme="dark"] {
+        /* Tema Oscuro Premium */
+        --bg-main: #020617;
+        --glass-bg: rgba(15, 23, 42, 0.65);
+        --glass-border: rgba(255, 255, 255, 0.05);
+        --glass-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+        --text-main: #f8fafc;
+        --text-muted: #94a3b8;
+        --accent: #6366f1;
+        --accent-gradient: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+        --btn-bg: rgba(255, 255, 255, 0.08);
+        --btn-hover: rgba(255, 255, 255, 0.12);
+        --btn-text: #f1f5f9;
+        --card-inner: rgba(255, 255, 255, 0.03);
+        --circle-bg: rgba(0,0,0,0.4);
+      }
+
+      body {
+        font-family: 'Inter', sans-serif;
+        width: 340px;
+        margin: 0;
+        background-color: var(--bg-main);
+        background-image: 
+          radial-gradient(circle at 15% 50%, rgba(99, 102, 241, 0.15), transparent 50%),
+          radial-gradient(circle at 85% 30%, rgba(168, 85, 247, 0.15), transparent 50%);
+        background-attachment: fixed;
+        color: var(--text-main);
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        padding: 16px;
+        box-sizing: border-box;
+        overflow-x: hidden;
+      }
+
+      /* Panel Glassmorphism Principal */
+      .glass-panel {
+        background: var(--glass-bg);
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+        border: 1px solid var(--glass-border);
+        border-radius: 24px;
+        padding: 24px;
+        box-shadow: var(--glass-shadow);
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      
+      .header-title {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .header h2 {
+        margin: 0;
+        font-family: 'Outfit', sans-serif;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.5px;
+      }
+
+      .status-badge {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-weight: 600;
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .status-badge::before {
+        content: '';
+        display: block;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background-color: var(--accent);
+        box-shadow: 0 0 8px var(--accent);
+      }
+
+      .icon-btn {
+        background: var(--btn-bg);
+        border: 1px solid var(--glass-border);
+        color: var(--text-main);
+        cursor: pointer;
+        width: 36px;
+        height: 36px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.3s;
+      }
+      .icon-btn:hover {
+        background: var(--btn-hover);
+        transform: scale(1.05);
+      }
+
+      .btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        padding: 14px;
+        background: var(--btn-bg);
+        color: var(--btn-text);
+        border: 1px solid var(--glass-border);
+        border-radius: 16px;
+        font-family: 'Inter', sans-serif;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+      .btn:hover { 
+        background: var(--btn-hover);
+        border-color: rgba(255,255,255,0.2);
+      }
+      
+      .btn-primary {
+        background: var(--accent-gradient);
+        color: white;
+        border: none;
+        box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+      }
+      .btn-primary:hover {
+        background: var(--accent-gradient);
+        opacity: 0.9;
+        box-shadow: 0 6px 20px rgba(99, 102, 241, 0.6);
+        transform: translateY(-1px);
+      }
+      .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+      .spinner {
+        display: none;
+        text-align: center;
+        font-size: 13px;
+        color: var(--text-muted);
+        animation: pulse 1.5s infinite;
+      }
+      @keyframes pulse {
+        0%, 100% { opacity: 0.6; }
+        50% { opacity: 1; }
+      }
+
+      #results {
+        display: none;
+        animation: fadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      @keyframes fadeSlideUp {
+        from { opacity: 0; transform: translateY(15px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      /* Gran medidor circular */
+      .score-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 20px 0;
+        background: var(--card-inner);
+        border-radius: 20px;
+        margin-bottom: 15px;
+      }
+      
+      .score-circle {
+        width: 100px;
+        height: 100px;
+        border-radius: 50%;
+        background: var(--circle-bg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        border: 4px solid transparent; /* cambiado por JS */
+        box-shadow: inset 0 4px 10px rgba(0,0,0,0.1);
+        margin-bottom: 12px;
+        position: relative;
+      }
+
+      .score {
+        font-family: 'Outfit', sans-serif;
+        font-size: 42px;
+        font-weight: 700;
+        line-height: 1;
+      }
+      
+      .score-status {
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 1px;
+      }
+
+      /* Colores de estado (brillantes) */
+      .trusted { color: #10b981; border-color: rgba(16,185,129,0.3) !important; }
+      .suspicious { color: #f59e0b; border-color: rgba(245,158,11,0.3) !important; }
+      .anomalous { color: #ef4444; border-color: rgba(239,68,68,0.3) !important; }
+
+      .details-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      
+      .detail-card {
+        background: var(--card-inner);
+        border: 1px solid var(--glass-border);
+        border-radius: 12px;
+        padding: 12px 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      
+      .detail-label {
+        font-size: 12px;
+        color: var(--text-muted);
+        font-weight: 500;
+      }
+      
+      .detail-value {
+        font-family: 'Outfit', sans-serif;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--text-main);
+      }
+      
+    </style>
+  </head>
+  <body>
+    
+    <div class="glass-panel">
+      <!-- Encabezado -->
+      <div class="header">
+        <div class="header-title">
+          <div class="status-badge">Sistema ETI</div>
+          <h2>Validator</h2>
+        </div>
+        <button id="theme-toggle" class="icon-btn" title="Alternar Tema">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </div>
+
+      <!-- Botones de Acción -->
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <button id="analyze-btn" class="btn btn-primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/></svg>
+          Analizar Correo Abierto
+        </button>
+
+        <input type="file" id="eml-file-input" accept=".eml,.txt" style="display: none;">
+        <button id="upload-eml-btn" class="btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Cargar Archivo .eml Real
+        </button>
+
+        <button id="toggle-paste-btn" class="btn" style="font-size: 12px; padding: 8px;">
+          📋 Pegar Cabeceras / Código Fuente
+        </button>
+
+        <div id="paste-section" style="display: none; flex-direction: column; gap: 6px;">
+          <textarea id="raw-headers-input" placeholder="Pega aquí los encabezados de 'Mostrar original' de Gmail..." style="width: 100%; height: 75px; background: var(--card-inner); border: 1px solid var(--glass-border); border-radius: 8px; color: var(--text-main); font-family: monospace; font-size: 11px; padding: 6px; box-sizing: border-box; resize: vertical;"></textarea>
+          <button id="analyze-raw-btn" class="btn btn-primary" style="padding: 8px; font-size: 12px;">
+            Analizar Texto Crudo
+          </button>
+        </div>
+
+        <button id="panel-btn" class="btn" style="font-size: 12px; padding: 8px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          Abrir Dashboard Avanzado
+        </button>
+      </div>
+      
+      <div id="loading" class="spinner">Analizando cabeceras...</div>
+
+      <!-- Resultados (Aparecen tras análisis) -->
+      <div id="results">
+        <div class="score-container">
+          <div id="score-circle" class="score-circle">
+            <span id="score-val" class="score">-</span>
+          </div>
+          <span id="status-label" class="score-status">-</span>
+        </div>
+        
+        <div class="details-list">
+          <div class="detail-card">
+            <span class="detail-label">Red / ASN</span>
+            <span id="score-asn" class="detail-value">-</span>
+          </div>
+          <div class="detail-card">
+            <span class="detail-label">Message-ID</span>
+            <span id="score-msgid" class="detail-value">-</span>
+          </div>
+          <div class="detail-card">
+            <span class="detail-label">Autenticación</span>
+            <span id="score-auth" class="detail-value">-</span>
+          </div>
+        </div>
+      </div>
+      
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
