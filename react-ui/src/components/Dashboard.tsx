@@ -183,19 +183,21 @@ export default function Dashboard({
 
     setLoading(true);
     const reader = new FileReader();
-    reader.onload = (e) => {
-      const rawContent = e.target?.result as string;
-      const parsedEML = parseEML(rawContent);
-      setEmlData(parsedEML);
+    reader.onload = async (e) => {
+      try {
+        const rawContent = e.target?.result as string;
+        const parsedEML = parseEML(rawContent);
+        setEmlData(parsedEML);
 
-      if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-        chrome.runtime.sendMessage({
-          action: "analyzeEmail",
-          data: { raw: rawContent, subject: parsedEML.subject }
-        }, (response: any) => {
-          setLoading(false);
-          if (response && response.success) {
-            const apiRes = response.result;
+        // 1. Intentar fetch directo al backend FastAPI
+        try {
+          const directRes = await fetch('http://127.0.0.1:8000/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ raw_email: rawContent, enrich: true })
+          });
+          if (directRes.ok) {
+            const apiRes = await directRes.json();
             const mappedResult = {
               trust_score: Math.round(apiRes.eti || 0),
               status: (apiRes.label || 'UNKNOWN').toUpperCase(),
@@ -210,25 +212,47 @@ export default function Dashboard({
               { subject: parsedEML.subject, sender: parsedEML.from, score: mappedResult.trust_score },
               ...prev.slice(0, 2)
             ]);
-          } else {
-            alert("Error al contactar con el motor ETI.");
+            setLoading(false);
+            return;
           }
-        });
-      } else {
-        // Fallback para desarrollo local en navegador normal
-        setTimeout(() => {
+        } catch (err) {
+          console.warn("Direct fetch to 127.0.0.1:8000 failed, trying chrome.runtime...", err);
+        }
+
+        // 2. Fallback a chrome.runtime.sendMessage
+        if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+          chrome.runtime.sendMessage({
+            action: "analyzeEmail",
+            data: { raw: rawContent, subject: parsedEML.subject }
+          }, (response: any) => {
+            setLoading(false);
+            if (response && response.success) {
+              const apiRes = response.result;
+              const mappedResult = {
+                trust_score: Math.round(apiRes.eti || 0),
+                status: (apiRes.label || 'UNKNOWN').toUpperCase(),
+                breakdown: {
+                  asn: (apiRes.breakdown?.asn_consistency || 0) * 40,
+                  msgid: (apiRes.breakdown?.msgid_match || 0) * 30,
+                  auth: (apiRes.breakdown?.auth_validity || 0) * 30
+                }
+              };
+              setAnalysisResult(mappedResult);
+              setHistoryList(prev => [
+                { subject: parsedEML.subject, sender: parsedEML.from, score: mappedResult.trust_score },
+                ...prev.slice(0, 2)
+              ]);
+            } else {
+              alert("Error al contactar con el motor ETI: " + (response?.error || "Verifique que el backend FastAPI esté corriendo en http://127.0.0.1:8000"));
+            }
+          });
+        } else {
           setLoading(false);
-          const mockScore = {
-            trust_score: 85,
-            status: 'TRUSTED',
-            breakdown: { asn: 36, msgid: 27, auth: 22 }
-          };
-          setAnalysisResult(mockScore);
-          setHistoryList(prev => [
-            { subject: parsedEML.subject, sender: parsedEML.from, score: mockScore.trust_score },
-            ...prev.slice(0, 2)
-          ]);
-        }, 1000);
+          alert("No se pudo contactar con el backend FastAPI en http://127.0.0.1:8000.");
+        }
+      } catch (err: any) {
+        setLoading(false);
+        alert("Error procesando el archivo EML: " + (err.message || String(err)));
       }
     };
     reader.readAsText(file);
@@ -263,7 +287,7 @@ export default function Dashboard({
   // Extract from active webmail tab (Gmail / Outlook)
   const handleExtractFromWebmail = () => {
     if (typeof chrome === 'undefined' || !chrome.tabs) {
-      alert("La API de extensiones no está disponible en este entorno. Pruébalo cargando la extensión en Thunderbird o Chrome.");
+      alert("La API de extensiones no está disponible en este entorno. Abre esta vista desde la extensión en Thunderbird o Chrome.");
       return;
     }
 
@@ -277,30 +301,35 @@ export default function Dashboard({
 
       // Buscar si hay alguna activa, si no tomamos la primera
       const targetTab = tabs.find((t: any) => t.active) || tabs[0];
-      if (targetTab.id === undefined) {
+      if (!targetTab || targetTab.id === undefined) {
         setLoading(false);
         alert("No se pudo conectar con la pestaña de correo.");
         return;
       }
 
-      chrome.tabs.sendMessage(targetTab.id, { action: "extractEmailData" }, (response: any) => {
-        if (chrome.runtime.lastError || !response || !response.success) {
-          setLoading(false);
-          alert("Error al extraer datos del correo activo. Asegúrate de estar visualizando un correo específico.");
-          return;
-        }
+      chrome.tabs.sendMessage(targetTab.id, { action: "extractEmailData" }, async (response: any) => {
+        try {
+          if (chrome.runtime.lastError || !response || !response.success) {
+            setLoading(false);
+            const errMsg = response?.error || chrome.runtime.lastError?.message || "Asegúrate de tener un correo abierto en Gmail.";
+            alert("Error al extraer datos del correo activo: " + errMsg);
+            return;
+          }
 
-        const data = response.data;
-        const parsed = parseEML(data.raw);
-        setEmlData(parsed);
+          const rawData = response.data?.raw || response.result?.raw_email;
+          let parsed = { subject: 'Correo Activo', from: 'Desconocido', to: '', date: '', body: '' };
+          if (rawData) {
+            try {
+              parsed = parseEML(rawData);
+              setEmlData(parsed);
+            } catch (e) {
+              console.warn("Could not parse EML headers:", e);
+            }
+          }
 
-        chrome.runtime.sendMessage({
-          action: "analyzeEmail",
-          data: { raw: data.raw, subject: parsed.subject }
-        }, (analysisResponse: any) => {
-          setLoading(false);
-          if (analysisResponse && analysisResponse.success) {
-            const apiRes = analysisResponse.result;
+          // Si ya vino analizado desde el content script
+          if (response.isDirectResult && response.result) {
+            const apiRes = response.result;
             const mappedResult = {
               trust_score: Math.round(apiRes.eti || 0),
               status: (apiRes.label || 'UNKNOWN').toUpperCase(),
@@ -315,10 +344,72 @@ export default function Dashboard({
               { subject: parsed.subject, sender: parsed.from, score: mappedResult.trust_score },
               ...prev.slice(0, 2)
             ]);
-          } else {
-            alert("Error al contactar con el motor ETI.");
+            setLoading(false);
+            return;
           }
-        });
+
+          // Intentar fetch directo al backend
+          if (rawData) {
+            try {
+              const directRes = await fetch('http://127.0.0.1:8000/analyze', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ raw_email: rawData, enrich: true })
+              });
+              if (directRes.ok) {
+                const apiRes = await directRes.json();
+                const mappedResult = {
+                  trust_score: Math.round(apiRes.eti || 0),
+                  status: (apiRes.label || 'UNKNOWN').toUpperCase(),
+                  breakdown: {
+                    asn: (apiRes.breakdown?.asn_consistency || 0) * 40,
+                    msgid: (apiRes.breakdown?.msgid_match || 0) * 30,
+                    auth: (apiRes.breakdown?.auth_validity || 0) * 30
+                  }
+                };
+                setAnalysisResult(mappedResult);
+                setHistoryList(prev => [
+                  { subject: parsed.subject, sender: parsed.from, score: mappedResult.trust_score },
+                  ...prev.slice(0, 2)
+                ]);
+                setLoading(false);
+                return;
+              }
+            } catch (fetchErr) {
+              console.warn("Direct fetch from dashboard failed, delegating to background:", fetchErr);
+            }
+          }
+
+          // Fallback a background message
+          chrome.runtime.sendMessage({
+            action: "analyzeEmail",
+            data: { raw: rawData, subject: parsed.subject }
+          }, (analysisResponse: any) => {
+            setLoading(false);
+            if (analysisResponse && analysisResponse.success) {
+              const apiRes = analysisResponse.result;
+              const mappedResult = {
+                trust_score: Math.round(apiRes.eti || 0),
+                status: (apiRes.label || 'UNKNOWN').toUpperCase(),
+                breakdown: {
+                  asn: (apiRes.breakdown?.asn_consistency || 0) * 40,
+                  msgid: (apiRes.breakdown?.msgid_match || 0) * 30,
+                  auth: (apiRes.breakdown?.auth_validity || 0) * 30
+                }
+              };
+              setAnalysisResult(mappedResult);
+              setHistoryList(prev => [
+                { subject: parsed.subject, sender: parsed.from, score: mappedResult.trust_score },
+                ...prev.slice(0, 2)
+              ]);
+            } else {
+              alert("Error al contactar con el motor ETI: " + (analysisResponse?.error || "Verifique que el backend FastAPI esté corriendo en http://127.0.0.1:8000"));
+            }
+          });
+        } catch (err: any) {
+          setLoading(false);
+          alert("Error analizando correo: " + (err.message || String(err)));
+        }
       });
     });
   };
@@ -333,6 +424,9 @@ export default function Dashboard({
     if (statusText === 'TRUSTED' || trust >= 80) {
       color = 'var(--accent-green)';
       glow = 'rgba(16, 185, 129, 0.5)';
+    } else if (statusText === 'UNVERIFIED' || statusText === 'NEUTRAL' || statusText === 'NO VERIFICADO') {
+      color = 'var(--text-muted)';
+      glow = 'rgba(100, 116, 139, 0.5)';
     } else if (statusText === 'SUSPICIOUS' || trust >= 50) {
       color = 'var(--accent-orange)';
       glow = 'rgba(245, 158, 11, 0.5)';

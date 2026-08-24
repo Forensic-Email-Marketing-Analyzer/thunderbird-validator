@@ -170,8 +170,10 @@ function showResults(data) {
   // Map label to display text
   const labelMap = {
     'trusted': 'CONFIABLE',
+    'unverified': 'NO VERIFICADO',
+    'neutral': 'SIN VERIFICAR',
     'suspicious': 'SOSPECHOSO',
-    'anomalous': 'ANOMALOUS',
+    'anomalous': 'RIESGO ALTO',
     'phishing_alert': '🚨 PHISHING DETECTADO',
   };
   const statusStr = labelMap[rawLabel] || rawLabel.toUpperCase();
@@ -198,11 +200,15 @@ function showResults(data) {
       message: `Este correo intenta suplantar a una entidad conocida. ETI: ${etiScore}/100`,
       priority: 2,
     });
-  } else if (rawLabel === 'trusted' || etiScore >= 80) {
+  } else if (rawLabel === 'trusted') {
     scoreCircle.classList.add('trusted');
     scoreVal.classList.add('trusted');
     statusLabel.classList.add('trusted');
-  } else if (rawLabel === 'suspicious' || etiScore >= 50) {
+  } else if (rawLabel === 'unverified' || rawLabel === 'neutral') {
+    scoreCircle.classList.add('unverified');
+    scoreVal.classList.add('unverified');
+    statusLabel.classList.add('unverified');
+  } else if (rawLabel === 'suspicious') {
     scoreCircle.classList.add('suspicious');
     scoreVal.classList.add('suspicious');
     statusLabel.classList.add('suspicious');

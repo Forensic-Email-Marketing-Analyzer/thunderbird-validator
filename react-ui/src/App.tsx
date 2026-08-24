@@ -50,15 +50,33 @@ function App() {
               id="main-status-badge" 
               style={{ 
                 background: analysisResult 
-                  ? (analysisResult.trust_score >= 80 ? 'rgba(16,185,129,0.14)' : analysisResult.trust_score >= 50 ? 'rgba(245,158,11,0.14)' : 'rgba(239,68,68,0.14)') 
+                  ? (analysisResult.status === 'TRUSTED' || analysisResult.trust_score >= 80 
+                      ? 'rgba(16,185,129,0.14)' 
+                      : (analysisResult.status === 'UNVERIFIED' || analysisResult.status === 'NEUTRAL')
+                      ? 'rgba(100,116,139,0.14)'
+                      : analysisResult.trust_score >= 50 
+                      ? 'rgba(245,158,11,0.14)' 
+                      : 'rgba(239,68,68,0.14)') 
                   : 'rgba(255,255,255,0.1)',
                 color: analysisResult 
-                  ? (analysisResult.trust_score >= 80 ? 'var(--accent-green)' : analysisResult.trust_score >= 50 ? 'var(--accent-orange)' : 'var(--accent-red)') 
+                  ? (analysisResult.status === 'TRUSTED' || analysisResult.trust_score >= 80 
+                      ? 'var(--accent-green)' 
+                      : (analysisResult.status === 'UNVERIFIED' || analysisResult.status === 'NEUTRAL')
+                      ? 'var(--text-muted)'
+                      : analysisResult.trust_score >= 50 
+                      ? 'var(--accent-orange)' 
+                      : 'var(--accent-red)') 
                   : 'var(--text-muted)'
               }}
             >
               {analysisResult 
-                ? (analysisResult.trust_score >= 80 ? 'Confiable' : analysisResult.trust_score >= 50 ? 'Sospechoso' : 'Riesgo alto') 
+                ? (analysisResult.status === 'TRUSTED' || analysisResult.trust_score >= 80 
+                    ? 'Confiable' 
+                    : (analysisResult.status === 'UNVERIFIED' || analysisResult.status === 'NEUTRAL')
+                    ? 'No Verificado'
+                    : analysisResult.trust_score >= 50 
+                    ? 'Sospechoso' 
+                    : (analysisResult.status === 'PHISHING_ALERT' ? 'Phishing Detectado' : 'Riesgo alto')) 
                 : 'En espera'}
             </span>
           )}

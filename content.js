@@ -13,9 +13,10 @@ const ETI_KEYWORDS = [
 
 const ETI_DOMAINS = [
   "bancochile.cl", "falabella.com", "mercadolibre.cl", "bancoestado.cl",
-  "santander.cl", "bci.cl", "scotiabank.cl", "itau.cl", "sii.cl",
+  "santander.cl", "bci.cl", "scotiabank.cl", "itau.cl", "sii.cl", "tenpo.cl",
   "ripley.cl", "paris.cl", "cencosud.cl", "entel.cl", "movistar.cl",
-  "wom.cl", "claro.cl"
+  "wom.cl", "claro.cl", "servipag.cl", "afphabitat.cl", "provida.cl", "unoafp.cl",
+  "dafiti.cl", "hites.com", "abcdin.cl", "coopeuch.cl", "flow.cl"
 ];
 
 function matchesETIFilters(senderEmail, subjectText) {
@@ -110,6 +111,34 @@ function injectETIBadge(result) {
   if (!headerContainer) return;
 
   const etiScore = Math.round(result.eti || 0);
+  const rawLabel = (result.label || 'unknown').toLowerCase();
+  const isTrusted = rawLabel === 'trusted';
+  const isUnverified = rawLabel === 'unverified' || rawLabel === 'neutral';
+  const isSuspicious = rawLabel === 'suspicious';
+  const isPhishing = rawLabel === 'phishing_alert';
+
+  let color = '#ef4444';
+  let bg = 'rgba(239,68,68,0.12)';
+  let icon = '🚨';
+  let labelText = isPhishing ? '🚨 PHISHING DETECTADO' : 'RIESGO ALTO';
+
+  if (isTrusted) {
+    color = '#10b981';
+    bg = 'rgba(16,185,129,0.12)';
+    icon = '🛡️';
+    labelText = 'CONFIABLE';
+  } else if (isUnverified) {
+    color = '#64748b';
+    bg = 'rgba(100,116,139,0.12)';
+    icon = '🔘';
+    labelText = 'NO VERIFICADO';
+  } else if (isSuspicious) {
+    color = '#f59e0b';
+    bg = 'rgba(245,158,11,0.12)';
+    icon = '⚠️';
+    labelText = 'SOSPECHOSO';
+  }
+
   const badge = document.createElement('div');
   badge.id = 'eti-live-badge';
   badge.style.cssText = `
@@ -123,13 +152,11 @@ function injectETIBadge(result) {
     font-weight: 600;
     margin: 8px 0;
     box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    background: ${result.label === 'trusted' ? 'rgba(16,185,129,0.12)' : result.label === 'suspicious' ? 'rgba(245,158,11,0.12)' : 'rgba(239,68,68,0.12)'};
-    border: 1px solid ${result.label === 'trusted' ? '#10b981' : result.label === 'suspicious' ? '#f59e0b' : '#ef4444'};
-    color: ${result.label === 'trusted' ? '#10b981' : result.label === 'suspicious' ? '#f59e0b' : '#ef4444'};
+    background: ${bg};
+    border: 1px solid ${color};
+    color: ${color};
   `;
 
-  const icon = result.label === 'trusted' ? '🛡️' : result.label === 'suspicious' ? '⚠️' : '🚨';
-  const labelText = result.label === 'trusted' ? 'CONFIABLE' : result.label === 'suspicious' ? 'SOSPECHOSO' : 'RIESGO ALTO';
   const asnScore = Math.round((result.breakdown?.asn_consistency || 0) * 40);
   const msgidScore = Math.round((result.breakdown?.msgid_match || 0) * 30);
   const authScore = Math.round((result.breakdown?.auth_validity || 0) * 30);
@@ -360,7 +387,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
               if (apiRes.ok) {
                 const result = await apiRes.json();
                 injectETIBadge(result);
-                sendResponse({ success: true, isDirectResult: true, result });
+                sendResponse({ success: true, isDirectResult: true, result, data: { raw: rawEml } });
                 return;
               }
             } catch (apiErr) {
