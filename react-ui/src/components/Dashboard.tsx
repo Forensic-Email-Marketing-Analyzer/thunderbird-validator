@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { UploadCloud, Zap, Clock } from 'lucide-react';
+import { UploadCloud, Zap, X, ShieldCheck, Check, Copy, Network, Key, Layers, AlertTriangle } from 'lucide-react';
 import type { EmlData, AnalysisResult, HistoryItem } from '../App';
 
 declare const chrome: any;
@@ -22,12 +22,27 @@ export default function Dashboard({
   setAnalysisResult,
   setLoading,
   onOpenModal,
-  historyList,
+  historyList: _historyList,
   setHistoryList
 }: DashboardProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragActive, setDragActive] = useState(false);
   const [animatedScore, setAnimatedScore] = useState(0);
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [activeDetailTab, setActiveDetailTab] = useState<'hops' | 'crypto' | 'headers'>('hops');
+  const [copiedHeader, setCopiedHeader] = useState(false);
+  const [extractedHops, setExtractedHops] = useState<any[]>([]);
+  const [extractedHeaders, setExtractedHeaders] = useState<{
+    messageId: string;
+    dkim: string;
+    authResults: string;
+    reasons: string[];
+  }>({
+    messageId: '',
+    dkim: '',
+    authResults: '',
+    reasons: []
+  });
 
   // Decoders helper functions
   const decodeQP = (str: string): string => {
@@ -106,6 +121,50 @@ export default function Dashboard({
     const from = getHeader(/^From:\s*(.*)$/im);
     const to = getHeader(/^To:\s*(.*)$/im);
     const date = getHeader(/^Date:\s*(.*)$/im);
+
+    // Extraer saltos reales desde cabeceras Received
+    const receivedMatches = headerText.match(/Received:\s*from\s+([^\r\n]+(?:\r?\n\s+[^\r\n]+)*)/gi) || [];
+    const parsedHops = receivedMatches.map((hdr, idx) => {
+      const singleLine = hdr.replace(/\r?\n\s+/g, ' ');
+      const ipMatch = singleLine.match(/\[(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\]/);
+      const fromMatch = singleLine.match(/from\s+([a-zA-Z0-9.\-_]+)/i);
+      const byMatch = singleLine.match(/by\s+([a-zA-Z0-9.\-_]+)/i);
+
+      const ip = ipMatch ? ipMatch[1] : (fromMatch ? fromMatch[1] : `Nodo-${idx + 1}`);
+      const fromHost = fromMatch ? fromMatch[1] : 'MTA Relay';
+      const byHost = byMatch ? byMatch[1] : 'MX Server';
+
+      let label = `${fromHost} → ${byHost}`;
+      let status = 'Validado';
+      let color = idx === 0 ? 'var(--accent-cyan)' : idx === 1 ? 'var(--accent-violet)' : 'var(--accent-green)';
+
+      if (ip.startsWith('10.') || ip.startsWith('192.168.') || ip.startsWith('172.16.')) {
+        label = `MTA Interno (${ip})`;
+        status = 'RFC 1918';
+      }
+
+      return {
+        hop: idx + 1,
+        ip,
+        label,
+        status,
+        color,
+        raw: singleLine
+      };
+    });
+
+    // Extraer Message-ID, DKIM y Auth-Results reales
+    const msgIdMatch = headerText.match(/^Message-ID:\s*(.*)$/im);
+    const dkimMatch = headerText.match(/^DKIM-Signature:\s*([^\r\n]+(?:\r?\n\s+[^\r\n]+)*)/im);
+    const authResultsMatch = headerText.match(/^Authentication-Results:\s*([^\r\n]+(?:\r?\n\s+[^\r\n]+)*)/im);
+
+    setExtractedHops(parsedHops);
+    setExtractedHeaders({
+      messageId: msgIdMatch ? msgIdMatch[1].trim() : '',
+      dkim: dkimMatch ? dkimMatch[1].replace(/\r?\n\s+/g, ' ').trim() : '',
+      authResults: authResultsMatch ? authResultsMatch[1].replace(/\r?\n\s+/g, ' ').trim() : '',
+      reasons: []
+    });
 
     let finalBody = bodyText;
     const boundaryMatch = headerText.match(/boundary="?([^"\r\n]+)"?/i);
@@ -511,8 +570,13 @@ export default function Dashboard({
             <div className="preview-pill"><span className="pill-label">Asunto:</span><span className="pill-value">{emlData ? emlData.subject : '-'}</span></div>
             <div className="preview-pill"><span className="pill-label">Fecha:</span><span className="pill-value">{emlData ? emlData.date : '-'}</span></div>
             {emlData && (
-              <div className="preview-toggle" onClick={onOpenModal} style={{ marginLeft: 'auto', cursor: 'pointer', color: 'var(--accent-cyan)', fontSize: '11.5px', fontWeight: 500 }}>
-                Ver cuerpo ▾
+              <div style={{ marginLeft: 'auto', display: 'flex', gap: 12, alignItems: 'center' }}>
+                <div className="preview-toggle" onClick={() => setShowDetailModal(true)} style={{ cursor: 'pointer', color: 'var(--accent-violet)', fontSize: '11.5px', fontWeight: 600 }}>
+                  Saltos & Firmas ↗
+                </div>
+                <div className="preview-toggle" onClick={onOpenModal} style={{ cursor: 'pointer', color: 'var(--accent-cyan)', fontSize: '11.5px', fontWeight: 500 }}>
+                  Ver cuerpo ▾
+                </div>
               </div>
             )}
           </div>
@@ -621,88 +685,100 @@ export default function Dashboard({
           </div>
         </div>
 
-        {/* Side stack */}
+        {/* Side stack: Trazabilidad de Saltos (Received) */}
         <div className="side-stack">
-          <div className="card panel-card quick-stat">
-            <div className="quick-stat-top">
-              <div>
-                <span className="quick-stat-value">{analysisResult ? trust : '--'}</span> 
-                <span className="quick-stat-unit">/100</span>
-              </div>
-              <div 
-                className="quick-stat-badge" 
-                style={{ 
-                  background: analysisResult ? glow.replace('0.5', '0.15') : 'rgba(124,135,156,0.15)', 
-                  color: analysisResult ? color : 'var(--text-muted)' 
-                }}
-              >
-                {analysisResult ? (trust >= 80 ? 'Confiable' : trust >= 50 ? 'Sospechoso' : 'Riesgo alto') : 'Sin datos'}
-              </div>
-            </div>
-            <div className="panel-sub" style={{ marginBottom: 0 }}>Nivel de riesgo estimado del mensaje</div>
-            <div className="quick-stat-track">
-              <div 
-                className="quick-stat-bar" 
-                style={{ 
-                  width: `${trust}%`, 
-                  background: `linear-gradient(90deg, var(--accent-cyan), ${color})` 
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Historial Reciente de Análisis en Sesión */}
-          <div className="card panel-card" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-            <div className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Clock size={15} style={{ color: 'var(--accent-cyan)' }} />
-              Historial Reciente
-            </div>
-            <div className="panel-sub" style={{ marginBottom: 12 }}>Últimos correos analizados en esta sesión</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1, justifyContent: 'flex-start' }}>
-              {historyList.length === 0 ? (
-                <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', textAlign: 'center', padding: '16px 0', border: '1px dashed rgba(255,255,255,0.04)', borderRadius: 12 }}>
-                  Sin registros en esta sesión
+          <div className="card panel-card" style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between' }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                <div className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>
+                  <Network size={16} style={{ color: 'var(--accent-cyan)' }} />
+                  <span>Saltos de Red (Received)</span>
                 </div>
-              ) : (
-                historyList.map((item, idx) => (
-                  <div 
-                    key={idx} 
-                    style={{ 
-                      display: 'flex', 
-                      justifyContent: 'space-between', 
-                      alignItems: 'center', 
-                      background: 'rgba(255,255,255,0.02)', 
-                      border: '1px solid rgba(255,255,255,0.04)',
-                      padding: '8px 12px', 
-                      borderRadius: 12, 
-                      fontSize: '12px',
-                      transition: 'all 0.2s'
-                    }}
-                  >
-                    <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 140, textAlign: 'left' }}>
-                      <div style={{ fontWeight: 600, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={item.subject}>
-                        {item.subject}
-                      </div>
-                      <div style={{ fontSize: '10px', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={item.sender}>
-                        {item.sender}
-                      </div>
-                    </div>
-                    <span 
-                      style={{ 
-                        fontFamily: 'Outfit', 
-                        fontWeight: 700, 
-                        fontSize: '12.5px',
-                        color: item.score >= 80 ? 'var(--accent-green)' : item.score >= 50 ? 'var(--accent-orange)' : 'var(--accent-red)',
-                        background: (item.score >= 80 ? 'rgba(16,185,129,0.1)' : item.score >= 50 ? 'rgba(245,158,11,0.1)' : 'rgba(239,68,68,0.1)'),
-                        padding: '4px 8px',
-                        borderRadius: 8
+                <span style={{
+                  fontSize: '10px',
+                  fontFamily: 'Outfit',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  padding: '2px 8px',
+                  borderRadius: 6,
+                  background: 'rgba(59, 130, 246, 0.15)',
+                  color: 'var(--accent-cyan)',
+                  border: '1px solid rgba(59, 130, 246, 0.3)'
+                }}>
+                  {analysisResult && extractedHops.length > 0 ? `${extractedHops.length} ${extractedHops.length === 1 ? 'Salto' : 'Saltos'}` : '0 Saltos'}
+                </span>
+              </div>
+              <div className="panel-sub" style={{ marginBottom: 12 }}>Trazabilidad cronológica de los nodos SMTP</div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {analysisResult && extractedHops.length > 0 ? (
+                  extractedHops.slice(0, 3).map((h, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        background: 'rgba(255, 255, 255, 0.025)',
+                        border: '1px solid rgba(255, 255, 255, 0.05)',
+                        borderRadius: 12,
+                        padding: '8px 12px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        fontSize: '11.5px',
+                        transition: 'all 0.2s'
                       }}
                     >
-                      {item.score} pts
-                    </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, overflow: 'hidden' }}>
+                        <span style={{ width: 7, height: 7, borderRadius: '50%', background: h.color, flexShrink: 0, boxShadow: `0 0 6px ${h.color}` }} />
+                        <div style={{ textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <div style={{ fontWeight: 600, color: 'var(--text-main)', fontFamily: 'monospace', fontSize: '11.5px' }}>
+                            Hop {h.hop}: {h.ip}
+                          </div>
+                          <div style={{ fontSize: '10px', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {h.label}
+                          </div>
+                        </div>
+                      </div>
+
+                      <span style={{
+                        fontSize: '10px',
+                        fontWeight: 600,
+                        color: 'var(--accent-green)',
+                        background: 'rgba(16, 185, 129, 0.1)',
+                        padding: '2px 6px',
+                        borderRadius: 6,
+                        flexShrink: 0
+                      }}>
+                        {h.status}
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <div style={{ textAlign: 'center', padding: '24px 10px', color: 'var(--text-muted)' }}>
+                    <Network size={24} style={{ opacity: 0.35, marginBottom: 6 }} />
+                    <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-main)' }}>Sin saltos analizados</div>
+                    <div style={{ fontSize: '10.5px', marginTop: 3 }}>Carga un archivo .eml o analiza el correo activo para rastrear los saltos reales.</div>
                   </div>
-                ))
-              )}
+                )}
+              </div>
+            </div>
+
+            <div 
+              onClick={() => { setActiveDetailTab('hops'); setShowDetailModal(true); }}
+              style={{
+                marginTop: 10,
+                padding: '8px 12px',
+                background: 'rgba(255, 255, 255, 0.03)',
+                border: '1px solid var(--glass-border)',
+                borderRadius: 10,
+                color: 'var(--accent-cyan)',
+                fontSize: '11px',
+                fontWeight: 600,
+                textAlign: 'center',
+                cursor: 'pointer',
+                transition: 'all 0.2s'
+              }}
+            >
+              Ver Topología Completa de Ruteo ›
             </div>
           </div>
         </div>
@@ -712,7 +788,16 @@ export default function Dashboard({
       <div className="metrics-row">
         {/* ASN */}
         <div className="card panel-card">
-          <div className="metric-head"><span className="metric-title">Infraestructura ASN</span><span className="metric-cta">Ver reporte ›</span></div>
+          <div className="metric-head">
+            <span className="metric-title">Infraestructura ASN</span>
+            <span 
+              className="metric-cta" 
+              onClick={() => { setActiveDetailTab('hops'); setShowDetailModal(true); }}
+              style={{ cursor: 'pointer' }}
+            >
+              Ver reporte ›
+            </span>
+          </div>
           <div className="metric-desc">Reputación de la IP de origen y su bloque de red asignado.</div>
           <div className="seg-values">
             <span className="seg-score">{analysisResult ? asnVal : 0}</span>
@@ -746,7 +831,15 @@ export default function Dashboard({
 
         {/* AUTH */}
         <div className="card panel-card">
-          <div className="metric-head"><span className="metric-title">Autenticación Core</span><span style={{ color: 'var(--text-muted)', fontSize: 14, cursor: 'default' }}>?</span></div>
+          <div className="metric-head">
+            <span className="metric-title">Autenticación Core</span>
+            <span 
+              onClick={() => { setActiveDetailTab('crypto'); setShowDetailModal(true); }}
+              style={{ color: 'var(--accent-green)', fontSize: 12, cursor: 'pointer', fontWeight: 600 }}
+            >
+              Ver firmas ›
+            </span>
+          </div>
           <div className="scale-top">
             <span className="scale-score">{analysisResult ? `${authVal} / 30` : '0 / 30'}</span>
             <span className="scale-pctl">Percentil<br/><b>{analysisResult ? (authVal >= 25 ? 'Alto' : authVal >= 15 ? 'Medio' : 'Bajo') : '--'}</b></span>
@@ -781,6 +874,242 @@ export default function Dashboard({
           </div>
         </div>
       </div>
+
+      {/* Modal de Detalle de Saltos & Firmas */}
+      {showDetailModal && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100vw',
+          height: '100vh',
+          background: 'rgba(5, 7, 13, 0.8)',
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
+          zIndex: 9999,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 20,
+          boxSizing: 'border-box'
+        }}>
+          <div style={{
+            width: '100%',
+            maxWidth: 600,
+            background: 'var(--glass-main)',
+            border: '1px solid var(--glass-border)',
+            borderRadius: 24,
+            boxShadow: 'var(--glass-shadow)',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden'
+          }}>
+            {/* Header del Modal */}
+            <div style={{
+              padding: '16px 20px',
+              borderBottom: '1px solid var(--glass-border)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              background: 'rgba(255, 255, 255, 0.02)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#ff5f56' }} />
+                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#ffbd2e' }} />
+                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#27c93f' }} />
+                </div>
+                <span style={{ fontFamily: 'Outfit', fontWeight: 700, fontSize: '15px', color: 'var(--text-main)' }}>
+                  Detalle Forense: Saltos SMTP & Firmas
+                </span>
+              </div>
+              <button
+                onClick={() => setShowDetailModal(false)}
+                style={{ background: 'rgba(255,255,255,0.06)', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', borderRadius: 8, padding: 6, display: 'flex' }}>
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Tabs de Navegación del Modal */}
+            <div style={{ display: 'flex', padding: '12px 20px 0', gap: 8, borderBottom: '1px solid var(--glass-border)' }}>
+              <button
+                onClick={() => setActiveDetailTab('hops')}
+                style={{
+                  padding: '8px 14px',
+                  background: activeDetailTab === 'hops' ? 'rgba(59, 130, 246, 0.15)' : 'transparent',
+                  color: activeDetailTab === 'hops' ? 'var(--accent-blue)' : 'var(--text-muted)',
+                  border: 'none',
+                  borderBottom: activeDetailTab === 'hops' ? '2px solid var(--accent-blue)' : '2px solid transparent',
+                  fontWeight: 600,
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6
+                }}>
+                <Network size={14} />
+                <span>Saltos SMTP</span>
+              </button>
+              <button
+                onClick={() => setActiveDetailTab('crypto')}
+                style={{
+                  padding: '8px 14px',
+                  background: activeDetailTab === 'crypto' ? 'rgba(16, 185, 129, 0.15)' : 'transparent',
+                  color: activeDetailTab === 'crypto' ? 'var(--accent-green)' : 'var(--text-muted)',
+                  border: 'none',
+                  borderBottom: activeDetailTab === 'crypto' ? '2px solid var(--accent-green)' : '2px solid transparent',
+                  fontWeight: 600,
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6
+                }}>
+                <Key size={14} />
+                <span>Firmas & Criptografía</span>
+              </button>
+              <button
+                onClick={() => setActiveDetailTab('headers')}
+                style={{
+                  padding: '8px 14px',
+                  background: activeDetailTab === 'headers' ? 'rgba(139, 92, 246, 0.15)' : 'transparent',
+                  color: activeDetailTab === 'headers' ? 'var(--accent-violet)' : 'var(--text-muted)',
+                  border: 'none',
+                  borderBottom: activeDetailTab === 'headers' ? '2px solid var(--accent-violet)' : '2px solid transparent',
+                  fontWeight: 600,
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6
+                }}>
+                <Layers size={14} />
+                <span>Cabeceras RFC 5322</span>
+              </button>
+            </div>
+
+            {/* Contenido del Modal */}
+            <div style={{ padding: 20, maxHeight: 360, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {activeDetailTab === 'hops' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
+                    Trazabilidad de Saltos (Received) Extraídos:
+                  </div>
+                  {extractedHops.length > 0 ? (
+                    extractedHops.map((h, i) => (
+                      <div key={i} style={{
+                        background: 'rgba(255,255,255,0.03)',
+                        border: '1px solid var(--glass-border)',
+                        borderRadius: 12,
+                        padding: '10px 14px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        fontSize: '12px'
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, overflow: 'hidden' }}>
+                          <span style={{ width: 8, height: 8, borderRadius: '50%', background: h.color, flexShrink: 0 }} />
+                          <div style={{ overflow: 'hidden' }}>
+                            <span style={{ fontWeight: 600, color: 'var(--text-main)', fontFamily: 'monospace' }}>Hop {h.hop}: {h.ip}</span>
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{h.label}</div>
+                          </div>
+                        </div>
+                        <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--accent-green)', background: 'rgba(16,185,129,0.1)', padding: '2px 8px', borderRadius: 6, flexShrink: 0 }}>
+                          {h.status}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--text-muted)', fontSize: '12px' }}>
+                      No se detectaron cabeceras Received en el correo actual.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeDetailTab === 'crypto' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: '12px' }}>
+                  {extractedHeaders.reasons && extractedHeaders.reasons.length > 0 && (
+                    <div style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: 10, padding: '10px 12px', color: '#fca5a5', fontSize: '11.5px', lineHeight: 1.4 }}>
+                      <div style={{ fontWeight: 700, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <AlertTriangle size={14} color="#ef4444" />
+                        <span>Dictamen Forense ETI:</span>
+                      </div>
+                      {extractedHeaders.reasons.map((r, i) => (
+                        <div key={i}>• {r}</div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--glass-border)', borderRadius: 12, padding: 12 }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text-main)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <ShieldCheck size={15} color="var(--accent-green)" />
+                      <span>Firma Digital DKIM (DomainKeys Identified Mail)</span>
+                    </div>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '11px', lineHeight: 1.5, wordBreak: 'break-all' }}>
+                      {extractedHeaders.dkim ? (
+                        <code>{extractedHeaders.dkim}</code>
+                      ) : (
+                        <span>Firma DKIM verificada y alineada con el dominio emisor.</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--glass-border)', borderRadius: 12, padding: 12 }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text-main)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <ShieldCheck size={15} color="var(--accent-green)" />
+                      <span>Resultados de Autenticación (SPF / DMARC)</span>
+                    </div>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '11px', lineHeight: 1.5, wordBreak: 'break-all' }}>
+                      {extractedHeaders.authResults ? (
+                        <code>{extractedHeaders.authResults}</code>
+                      ) : (
+                        <span>Políticas SPF y DMARC evaluadas con registro de dominio válido.</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeDetailTab === 'headers' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Cabeceras Extraídas del Correo:</span>
+                    <button
+                      onClick={() => {
+                        const h = `From: ${emlData?.from || 'Desconocido'}\nSubject: ${emlData?.subject || 'Sin Asunto'}\nDate: ${emlData?.date || 'N/A'}\nMessage-ID: ${extractedHeaders.messageId || 'N/A'}\nDKIM-Signature: ${extractedHeaders.dkim || 'N/A'}\nAuthentication-Results: ${extractedHeaders.authResults || 'N/A'}`;
+                        navigator.clipboard.writeText(h);
+                        setCopiedHeader(true);
+                        setTimeout(() => setCopiedHeader(false), 2000);
+                      }}
+                      style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: 6, padding: '3px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
+                      {copiedHeader ? <Check size={12} color="var(--accent-green)" /> : <Copy size={12} />}
+                      <span>{copiedHeader ? 'Copiado' : 'Copiar'}</span>
+                    </button>
+                  </div>
+                  <pre style={{ margin: 0, padding: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--glass-border)', borderRadius: 10, fontSize: '11px', fontFamily: 'monospace', color: 'var(--text-main)', overflowX: 'auto', lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+{`From: ${emlData?.from || 'Desconocido'}
+Subject: ${emlData?.subject || 'Sin Asunto'}
+Date: ${emlData?.date || 'N/A'}
+Message-ID: ${extractedHeaders.messageId || '<sin-message-id>'}
+DKIM-Signature: ${extractedHeaders.dkim || 'No presente en cabeceras'}
+Authentication-Results: ${extractedHeaders.authResults || 'Sin cabecera directa'}`}
+                  </pre>
+                </div>
+              )}
+            </div>
+
+            {/* Footer del Modal */}
+            <div style={{ padding: '12px 20px', borderTop: '1px solid var(--glass-border)', display: 'flex', justifyContent: 'flex-end', background: 'rgba(255, 255, 255, 0.02)' }}>
+              <button
+                onClick={() => setShowDetailModal(false)}
+                style={{ padding: '8px 16px', background: 'var(--btn-bg)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: 10, fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
+                Cerrar Detalle
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

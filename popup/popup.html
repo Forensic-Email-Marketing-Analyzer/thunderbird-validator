@@ -5,110 +5,130 @@
     <title>ETI Validator</title>
     <link rel="icon" href="../icon.png" type="image/png">
     <style>
-      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap');
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Outfit:wght@500;600;700;800&display=swap');
       
       :root {
-        /* Tema Claro Premium */
         --bg-main: #f8fafc;
-        --glass-bg: rgba(255, 255, 255, 0.75);
-        --glass-border: rgba(255, 255, 255, 0.6);
-        --glass-shadow: 0 12px 40px rgba(148, 163, 184, 0.15);
+        --glass-bg: rgba(255, 255, 255, 0.88);
+        --glass-border: rgba(226, 232, 240, 0.9);
+        --glass-shadow: 0 16px 40px rgba(148, 163, 184, 0.2);
         --text-main: #0f172a;
         --text-muted: #64748b;
         --accent: #4f46e5;
-        --accent-gradient: linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%);
-        --btn-bg: rgba(255, 255, 255, 0.9);
-        --btn-hover: rgba(255, 255, 255, 1);
-        --btn-text: #1e293b;
-        --card-inner: rgba(255, 255, 255, 0.6);
-        --circle-bg: rgba(255,255,255,0.9);
+        --accent-glow: rgba(79, 70, 229, 0.25);
+        --btn-bg: rgba(241, 245, 249, 0.9);
+        --btn-hover: #e2e8f0;
+        --btn-text: #0f172a;
+        --card-inner: rgba(248, 250, 252, 0.8);
+        --circle-bg: #ffffff;
       }
       
       [data-theme="dark"] {
-        /* Tema Oscuro Premium */
-        --bg-main: #020617;
-        --glass-bg: rgba(15, 23, 42, 0.65);
-        --glass-border: rgba(255, 255, 255, 0.05);
-        --glass-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+        --bg-main: #060911;
+        --glass-bg: rgba(11, 16, 27, 0.85);
+        --glass-border: rgba(255, 255, 255, 0.08);
+        --glass-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), 0 0 30px rgba(56, 189, 248, 0.05);
         --text-main: #f8fafc;
         --text-muted: #94a3b8;
-        --accent: #6366f1;
-        --accent-gradient: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
-        --btn-bg: rgba(255, 255, 255, 0.08);
-        --btn-hover: rgba(255, 255, 255, 0.12);
-        --btn-text: #f1f5f9;
-        --card-inner: rgba(255, 255, 255, 0.03);
-        --circle-bg: rgba(0,0,0,0.4);
+        --accent: #38bdf8;
+        --accent-glow: rgba(56, 189, 248, 0.3);
+        --btn-bg: rgba(255, 255, 255, 0.04);
+        --btn-hover: rgba(255, 255, 255, 0.08);
+        --btn-text: #e2e8f0;
+        --card-inner: rgba(15, 23, 42, 0.6);
+        --circle-bg: #090d16;
+      }
+
+      * {
+        box-sizing: border-box;
       }
 
       body {
-        font-family: 'Inter', sans-serif;
-        width: 340px;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        width: 350px;
         margin: 0;
         background-color: var(--bg-main);
         background-image: 
-          radial-gradient(circle at 15% 50%, rgba(99, 102, 241, 0.15), transparent 50%),
-          radial-gradient(circle at 85% 30%, rgba(168, 85, 247, 0.15), transparent 50%);
-        background-attachment: fixed;
+          radial-gradient(circle at 10% 20%, rgba(56, 189, 248, 0.1), transparent 40%),
+          radial-gradient(circle at 90% 80%, rgba(99, 102, 241, 0.12), transparent 45%);
         color: var(--text-main);
-        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-        padding: 16px;
-        box-sizing: border-box;
+        transition: background 0.3s ease, color 0.3s ease;
+        padding: 14px;
         overflow-x: hidden;
       }
 
       /* Panel Glassmorphism Principal */
       .glass-panel {
         background: var(--glass-bg);
-        backdrop-filter: blur(24px);
-        -webkit-backdrop-filter: blur(24px);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
         border: 1px solid var(--glass-border);
-        border-radius: 24px;
-        padding: 24px;
+        border-radius: 20px;
+        padding: 18px 16px;
         box-shadow: var(--glass-shadow);
         display: flex;
         flex-direction: column;
-        gap: 20px;
+        gap: 16px;
       }
 
+      /* Header Superior */
       .header {
         display: flex;
         align-items: center;
         justify-content: space-between;
       }
       
+      .brand-box {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .logo-icon-wrap {
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.15), rgba(99, 102, 241, 0.2));
+        border: 1px solid rgba(56, 189, 248, 0.3);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
+      }
+
       .header-title {
         display: flex;
         flex-direction: column;
-        gap: 2px;
+      }
+
+      .status-badge {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 9.5px;
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+        font-weight: 600;
+        color: #38bdf8;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .status-badge::before {
+        content: '';
+        display: inline-block;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background-color: #38bdf8;
+        box-shadow: 0 0 8px #38bdf8;
       }
 
       .header h2 {
         margin: 0;
         font-family: 'Outfit', sans-serif;
-        font-size: 20px;
+        font-size: 18px;
         font-weight: 700;
-        letter-spacing: -0.5px;
-      }
-
-      .status-badge {
-        font-size: 10px;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        font-weight: 600;
-        color: var(--accent);
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-      .status-badge::before {
-        content: '';
-        display: block;
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background-color: var(--accent);
-        box-shadow: 0 0 8px var(--accent);
+        letter-spacing: -0.3px;
+        color: var(--text-main);
       }
 
       .icon-btn {
@@ -116,60 +136,89 @@
         border: 1px solid var(--glass-border);
         color: var(--text-main);
         cursor: pointer;
-        width: 36px;
-        height: 36px;
-        border-radius: 12px;
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
         display: flex;
         align-items: center;
         justify-content: center;
-        transition: all 0.3s;
+        transition: all 0.2s ease;
       }
       .icon-btn:hover {
         background: var(--btn-hover);
+        border-color: rgba(255,255,255,0.2);
         transform: scale(1.05);
+      }
+
+      /* Grupo de Botones */
+      .action-group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
       }
 
       .btn {
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 8px;
+        gap: 9px;
         width: 100%;
-        padding: 14px;
+        padding: 11px 14px;
         background: var(--btn-bg);
         color: var(--btn-text);
         border: 1px solid var(--glass-border);
-        border-radius: 16px;
+        border-radius: 13px;
         font-family: 'Inter', sans-serif;
-        font-size: 14px;
+        font-size: 13px;
         font-weight: 600;
         cursor: pointer;
-        transition: all 0.3s;
+        transition: all 0.2s ease;
+        user-select: none;
       }
       .btn:hover { 
         background: var(--btn-hover);
-        border-color: rgba(255,255,255,0.2);
+        border-color: rgba(255, 255, 255, 0.18);
+        transform: translateY(-1px);
+      }
+      .btn:active {
+        transform: translateY(0);
       }
       
       .btn-primary {
-        background: var(--accent-gradient);
-        color: white;
-        border: none;
-        box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+        background: linear-gradient(135deg, #2563eb 0%, #4f46e5 50%, #7c3aed 100%);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 6px 20px rgba(79, 70, 229, 0.35);
+        font-weight: 600;
       }
       .btn-primary:hover {
-        background: var(--accent-gradient);
-        opacity: 0.9;
-        box-shadow: 0 6px 20px rgba(99, 102, 241, 0.6);
-        transform: translateY(-1px);
+        background: linear-gradient(135deg, #1d4ed8 0%, #4338ca 50%, #6d28d9 100%);
+        box-shadow: 0 8px 24px rgba(79, 70, 229, 0.5);
+        border-color: rgba(255, 255, 255, 0.35);
       }
-      .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+      .btn:disabled { 
+        opacity: 0.5; 
+        cursor: not-allowed; 
+        transform: none; 
+        box-shadow: none; 
+      }
+
+      .btn-subtle {
+        font-size: 12px;
+        padding: 9px 12px;
+        color: var(--text-muted);
+      }
+      .btn-subtle:hover {
+        color: var(--text-main);
+      }
 
       .spinner {
         display: none;
         text-align: center;
-        font-size: 13px;
-        color: var(--text-muted);
+        font-size: 12px;
+        font-family: 'JetBrains Mono', monospace;
+        color: #38bdf8;
+        padding: 8px 0;
         animation: pulse 1.5s infinite;
       }
       @keyframes pulse {
@@ -177,137 +226,152 @@
         50% { opacity: 1; }
       }
 
+      /* Sección de Resultados */
       #results {
         display: none;
-        animation: fadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        animation: fadeSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
       }
       @keyframes fadeSlideUp {
-        from { opacity: 0; transform: translateY(15px); }
+        from { opacity: 0; transform: translateY(10px); }
         to { opacity: 1; transform: translateY(0); }
       }
 
-      /* Gran medidor circular */
       .score-container {
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        padding: 20px 0;
+        padding: 16px 12px;
         background: var(--card-inner);
-        border-radius: 20px;
-        margin-bottom: 15px;
+        border: 1px solid var(--glass-border);
+        border-radius: 16px;
+        margin-bottom: 12px;
       }
       
       .score-circle {
-        width: 100px;
-        height: 100px;
+        width: 86px;
+        height: 86px;
         border-radius: 50%;
         background: var(--circle-bg);
         display: flex;
         align-items: center;
         justify-content: center;
         flex-direction: column;
-        border: 4px solid transparent; /* cambiado por JS */
-        box-shadow: inset 0 4px 10px rgba(0,0,0,0.1);
-        margin-bottom: 12px;
+        border: 3.5px solid transparent;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        margin-bottom: 8px;
         position: relative;
       }
 
       .score {
         font-family: 'Outfit', sans-serif;
-        font-size: 42px;
-        font-weight: 700;
+        font-size: 36px;
+        font-weight: 800;
         line-height: 1;
       }
       
       .score-status {
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 1px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.8px;
       }
 
-      /* Colores de estado (brillantes) */
-      .trusted { color: #10b981; border-color: rgba(16,185,129,0.3) !important; }
-      .unverified, .neutral { color: #64748b; border-color: rgba(100,116,139,0.3) !important; }
-      .suspicious { color: #f59e0b; border-color: rgba(245,158,11,0.3) !important; }
-      .anomalous { color: #ef4444; border-color: rgba(239,68,68,0.3) !important; }
+      /* Estados */
+      .trusted { color: #34d399; border-color: rgba(52, 211, 153, 0.4) !important; }
+      .unverified, .neutral { color: #94a3b8; border-color: rgba(148, 163, 184, 0.4) !important; }
+      .suspicious { color: #fbbf24; border-color: rgba(251, 191, 36, 0.4) !important; }
+      .anomalous, .phishing_alert { color: #f87171; border-color: rgba(248, 113, 113, 0.4) !important; }
 
       .details-list {
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 6px;
       }
       
       .detail-card {
         background: var(--card-inner);
         border: 1px solid var(--glass-border);
-        border-radius: 12px;
-        padding: 12px 16px;
+        border-radius: 10px;
+        padding: 9px 12px;
         display: flex;
         justify-content: space-between;
         align-items: center;
       }
       
       .detail-label {
-        font-size: 12px;
+        font-size: 11px;
         color: var(--text-muted);
         font-weight: 500;
       }
       
       .detail-value {
-        font-family: 'Outfit', sans-serif;
-        font-size: 14px;
-        font-weight: 700;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12.5px;
+        font-weight: 600;
         color: var(--text-main);
       }
-      
     </style>
   </head>
   <body>
     
     <div class="glass-panel">
-      <!-- Encabezado -->
+      <!-- Encabezado con Icono Brain-Circuit -->
       <div class="header">
-        <div class="header-title">
-          <div class="status-badge">Sistema ETI</div>
-          <h2>Validator</h2>
+        <div class="brand-box">
+          <div class="logo-icon-wrap">
+            <svg width="24" height="24" viewBox="0 0 64 64" fill="none" stroke="#38bdf8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M 26 14 C 18 14, 13 19, 13 25 C 9 27, 8 32, 8 35 C 8 39, 11 43, 14 44 C 14 49, 19 53, 26 53 Z" />
+              <path d="M 26 22 H 37 C 41 22, 44 16, 48 16" />
+              <path d="M 26 33.5 H 48" />
+              <path d="M 26 45 H 37 C 41 45, 44 51, 48 51" />
+              <circle cx="50" cy="16" r="3.2" fill="#38bdf8" />
+              <circle cx="50" cy="33.5" r="3.2" fill="#38bdf8" />
+              <circle cx="50" cy="51" r="3.2" fill="#38bdf8" />
+            </svg>
+          </div>
+          <div class="header-title">
+            <div class="status-badge">SISTEMA ETI</div>
+            <h2>Validator</h2>
+          </div>
         </div>
         <button id="theme-toggle" class="icon-btn" title="Alternar Tema">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
 
       <!-- Botones de Acción -->
-      <div style="display: flex; flex-direction: column; gap: 8px;">
+      <div class="action-group">
         <button id="analyze-btn" class="btn btn-primary">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/></svg>
           Analizar Correo Abierto
         </button>
 
         <input type="file" id="eml-file-input" accept=".eml,.txt" style="display: none;">
         <button id="upload-eml-btn" class="btn">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           Cargar Archivo .eml Real
         </button>
 
-        <button id="toggle-paste-btn" class="btn" style="font-size: 12px; padding: 8px;">
-          📋 Pegar Cabeceras / Código Fuente
+        <button id="toggle-paste-btn" class="btn btn-subtle">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+          Pegar Cabeceras / Código Fuente
         </button>
 
         <div id="paste-section" style="display: none; flex-direction: column; gap: 6px;">
-          <textarea id="raw-headers-input" placeholder="Pega aquí los encabezados de 'Mostrar original' de Gmail..." style="width: 100%; height: 75px; background: var(--card-inner); border: 1px solid var(--glass-border); border-radius: 8px; color: var(--text-main); font-family: monospace; font-size: 11px; padding: 6px; box-sizing: border-box; resize: vertical;"></textarea>
+          <textarea id="raw-headers-input" placeholder="Pega aquí los encabezados de 'Mostrar original' de Gmail..." style="width: 100%; height: 75px; background: var(--card-inner); border: 1px solid var(--glass-border); border-radius: 8px; color: var(--text-main); font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 8px; box-sizing: border-box; resize: vertical;"></textarea>
           <button id="analyze-raw-btn" class="btn btn-primary" style="padding: 8px; font-size: 12px;">
             Analizar Texto Crudo
           </button>
         </div>
 
-        <button id="panel-btn" class="btn" style="font-size: 12px; padding: 8px;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        <button id="panel-btn" class="btn btn-subtle">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
           Abrir Dashboard Avanzado
         </button>
       </div>
       
-      <div id="loading" class="spinner">Analizando cabeceras...</div>
+      <div id="loading" class="spinner">Analizando cabeceras forenses...</div>
 
       <!-- Resultados (Aparecen tras análisis) -->
       <div id="results">
@@ -320,15 +384,15 @@
         
         <div class="details-list">
           <div class="detail-card">
-            <span class="detail-label">Red / ASN</span>
+            <span class="detail-label">Topología de Red / ASN</span>
             <span id="score-asn" class="detail-value">-</span>
           </div>
           <div class="detail-card">
-            <span class="detail-label">Message-ID</span>
+            <span class="detail-label">Firma Message-ID</span>
             <span id="score-msgid" class="detail-value">-</span>
           </div>
           <div class="detail-card">
-            <span class="detail-label">Autenticación</span>
+            <span class="detail-label">Autenticación Criptográfica</span>
             <span id="score-auth" class="detail-value">-</span>
           </div>
         </div>

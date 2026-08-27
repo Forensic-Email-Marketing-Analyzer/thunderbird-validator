@@ -1,0 +1,17 @@
+# Dependencias y compilados
+node_modules/
+dist/
+dist-ssr/
+
+# Logs y temporales
+*.log
+temp/
+scratch/
+test_data/
+*.local
+
+# OS y editores
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/

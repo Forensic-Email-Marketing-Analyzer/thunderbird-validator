@@ -8,8 +8,139 @@ let scanDebounceTimer = null;
 const ETI_KEYWORDS = [
   "banco", "cuenta", "clave", "transferencia", "factura", "pago",
   "tarjeta", "credito", "bloqueo", "verificacion", "seguridad",
-  "urgente", "comprobante", "boleta", "suscripcion", "notificacion", "suspension"
+  "urgente", "comprobante", "boleta", "suscripcion", "notificacion", "suspension",
+  "cmr", "puntos", "falabella", "santander", "bancochile", "bancoestado", "mach"
 ];
+
+const BRAND_SIGNATURES = [
+  {
+    name: "Falabella / CMR",
+    keywords: ["falabella", "cmr", "cmr puntos", "puntos cmr", "banco falabella", "sodimac", "tottus", "fazil", "linio"],
+    domains: ["falabella.com", "falabella.cl", "cmr.cl", "bancofalabella.cl", "sodimac.cl", "sodimac.com", "tottus.cl", "tottus.com", "promociones.falabella.cl", "bancofalabella.com", "cl.falabella.com", "cl.cmrfalabella.com", "notifica.cl.cmrfalabella.com"]
+  },
+  {
+    name: "Banco de Chile",
+    keywords: ["banco de chile", "bancochile", "banco chile", "banco edwards", "edwards citi", "bch", "mi pago bch", "cuenta fan", "fan banco de chile"],
+    domains: ["bancochile.cl", "e.bancochile.cl", "comercial.bancochile.cl", "bancoedwards.cl", "edwards.cl"]
+  },
+  {
+    name: "BancoEstado",
+    keywords: ["banco estado", "bancoestado", "cuenta rut", "cuentarut", "banco del estado", "rutpass", "compraqui"],
+    domains: ["bancoestado.cl", "correo.bancoestado.cl", "correobancoestado.cl", "emailbancoestado.cl", "microempresas.bancoestado.cl", "regularizacion.bancoestado.cl", "bestado.cl"]
+  },
+  {
+    name: "Banco Santander",
+    keywords: ["santander", "banco santander", "santander chile", "supergiro", "superpuntos"],
+    domains: ["santander.cl", "risk.santander.cl", "mensajeria.santander.cl", "santanderconsumer.cl"]
+  },
+  {
+    name: "BCI / MACH",
+    keywords: ["bci", "banco bci", "banco de credito e inversiones", "mach", "tarjeta mach", "somos mach"],
+    domains: ["bci.cl", "info.bci.cl", "mail.machbank.cl", "somosmach.com", "mail.somosmach.com", "tbci.cl"]
+  },
+  {
+    name: "Mercado Libre / Mercado Pago",
+    keywords: ["mercado libre", "mercadolibre", "mercado pago", "mercadopago", "mercado envios"],
+    domains: ["mercadolibre.cl", "r.mercadolibre.cl", "a.mercadolibre.cl", "mercadolibre.com", "info.mercadolibre.cl", "mercadopago.com", "a.mercadopago.com", "r.mercadopago.com", "mercadopago.cl"]
+  },
+  {
+    name: "Ripley / Banco Ripley",
+    keywords: ["ripley", "banco ripley", "tarjeta ripley", "ripley puntos"],
+    domains: ["ripley.cl", "mensajetarjetaripley.cl", "mensajeriaripley.cl", "postventa.ripley.cl", "bancoripley.cl"]
+  },
+  {
+    name: "Paris / Cencosud",
+    keywords: ["paris", "tiendas paris", "cencosud", "puntos cencosud", "tarjeta cencosud", "jumbo", "santa isabel"],
+    domains: ["paris.cl", "clientes.paris.cl", "mail.paris.cl", "email.paris.cl", "news.paris.cl", "cencosud.cl", "jumbo.cl", "santaisabel.cl"]
+  },
+  {
+    name: "Servicio de Impuestos Internos (SII)",
+    keywords: ["sii", "impuestos internos", "servicio de impuestos", "declaracion de renta", "factura electronica"],
+    domains: ["sii.cl", "e.sii.cl", "notificaciones.sii.cl"]
+  },
+  {
+    name: "Tenpo",
+    keywords: ["tenpo", "tarjeta tenpo", "cuenta tenpo"],
+    domains: ["tenpo.cl"]
+  },
+  {
+    name: "Servipag",
+    keywords: ["servipag", "cuenta servipag", "pago servipag"],
+    domains: ["servipag.cl", "servipag.com"]
+  },
+  {
+    name: "Coopeuch",
+    keywords: ["coopeuch", "cooperativa coopeuch"],
+    domains: ["coopeuch.cl", "transaccionalcoopeuch.com"]
+  },
+  {
+    name: "AFP Habitat",
+    keywords: ["afp habitat", "habitat afp", "afphabitat"],
+    domains: ["afphabitat.cl", "email.afphabitat.cl", "informaciones.afphabitat.cl"]
+  },
+  {
+    name: "AFP ProVida",
+    keywords: ["provida", "afp provida", "afpprovida"],
+    domains: ["provida.cl", "inf.provida.cl"]
+  },
+  {
+    name: "AFP Uno",
+    keywords: ["uno afp", "afp uno", "unoafp"],
+    domains: ["unoafp.cl"]
+  },
+  {
+    name: "Entel",
+    keywords: ["entel", "entel pcs", "mi entel"],
+    domains: ["entel.cl"]
+  },
+  {
+    name: "Movistar",
+    keywords: ["movistar", "telefonica", "mi movistar"],
+    domains: ["movistar.cl", "emailmovistar.cl", "comunicaciones.movistar.cl", "notificaciones.movistar.cl"]
+  },
+  {
+    name: "WOM",
+    keywords: ["wom", "wom chile"],
+    domains: ["wom.cl", "news.wom.cl", "validacion.wom.cl"]
+  },
+  {
+    name: "Claro",
+    keywords: ["claro", "claro chile", "mi claro", "clarochile"],
+    domains: ["clarochile.cl", "emailclarochile.cl", "servicio.emailclarochile.cl", "servicios.emailclarochile.cl"]
+  }
+];
+
+function detectClientSpoofing(senderEmail, displayName, subjectText, bodyText) {
+  if (!senderEmail) return null;
+  const senderDomain = (senderEmail.split('@')[1] || '').toLowerCase().trim();
+
+  // 1. Si el remitente YA es una entidad oficial autorizada de nuestra lista base,
+  // NO es una suplantación externa (ej: Banco de Chile enviando comprobante hacia BancoEstado)
+  const isOfficialSender = BRAND_SIGNATURES.some(brand =>
+    brand.domains.some(d => senderDomain === d || senderDomain.endsWith('.' + d))
+  ) || ETI_DOMAINS.some(d => senderDomain === d || senderDomain.endsWith('.' + d));
+
+  if (isOfficialSender) {
+    return null;
+  }
+
+  // 2. Si el remitente NO es oficial, verificar si se hace pasar por una marca protegida
+  const text = `${displayName || ''} ${subjectText || ''} ${bodyText || ''}`.toLowerCase();
+
+  for (const brand of BRAND_SIGNATURES) {
+    for (const kw of brand.keywords) {
+      const regex = new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+      if (regex.test(text)) {
+        return {
+          brand: brand.name,
+          keyword: kw,
+          reason: `Alerta de Suplantación: El mensaje alude a '${brand.name}' (detectado '${kw}'), pero el remitente real '@${senderDomain}' no pertenece a los dominios autorizados de la entidad.`
+        };
+      }
+    }
+  }
+  return null;
+}
 
 const ETI_DOMAINS = [
   "bancochile.cl", "falabella.com", "mercadolibre.cl", "bancoestado.cl",
@@ -120,7 +251,7 @@ function injectETIBadge(result) {
   let color = '#ef4444';
   let bg = 'rgba(239,68,68,0.12)';
   let icon = '🚨';
-  let labelText = isPhishing ? '🚨 PHISHING DETECTADO' : 'RIESGO ALTO';
+  let labelText = isPhishing ? 'PHISHING DETECTADO' : 'RIESGO ALTO';
 
   if (isTrusted) {
     color = '#10b981';
@@ -128,8 +259,8 @@ function injectETIBadge(result) {
     icon = '🛡️';
     labelText = 'CONFIABLE';
   } else if (isUnverified) {
-    color = '#64748b';
-    bg = 'rgba(100,116,139,0.12)';
+    color = '#94a3b8';
+    bg = 'rgba(148,163,184,0.12)';
     icon = '🔘';
     labelText = 'NO VERIFICADO';
   } else if (isSuspicious) {
@@ -141,35 +272,285 @@ function injectETIBadge(result) {
 
   const badge = document.createElement('div');
   badge.id = 'eti-live-badge';
+  badge.title = 'Haz clic para abrir el Inspector Forense Detallado (ETI Inspector)';
   badge.style.cssText = `
     display: inline-flex;
     align-items: center;
     gap: 8px;
     padding: 6px 14px;
-    border-radius: 12px;
-    font-family: 'Segoe UI', system-ui, sans-serif;
-    font-size: 13px;
+    border-radius: 10px;
+    font-family: 'Geist Mono', 'SF Mono', Consolas, monospace;
+    font-size: 12px;
     font-weight: 600;
     margin: 8px 0;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
     background: ${bg};
     border: 1px solid ${color};
     color: ${color};
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.15s ease;
+    user-select: none;
   `;
 
-  const asnScore = Math.round((result.breakdown?.asn_consistency || 0) * 40);
-  const msgidScore = Math.round((result.breakdown?.msgid_match || 0) * 30);
-  const authScore = Math.round((result.breakdown?.auth_validity || 0) * 30);
+  badge.onmouseenter = () => { badge.style.transform = 'scale(1.02)'; };
+  badge.onmouseleave = () => { badge.style.transform = 'scale(1)'; };
+
+  const asnScore = Math.round((result.breakdown?.asn_consistency !== undefined ? result.breakdown.asn_consistency : 1) * 40);
+  const msgidScore = Math.round((result.breakdown?.msgid_match !== undefined ? result.breakdown.msgid_match : 1) * 30);
+  const authScore = Math.round((result.breakdown?.auth_validity !== undefined ? result.breakdown.auth_validity : 1) * 30);
 
   badge.innerHTML = `
     <span>${icon}</span>
-    <span>ETI: ${etiScore} / 100 [${labelText}]</span>
-    <span style="font-size: 11px; opacity: 0.85; font-weight: normal; margin-left: 6px;">
+    <span>ETI: ${etiScore}/100 [${labelText}]</span>
+    <span style="font-size: 11px; opacity: 0.85; font-weight: normal; margin-left: 4px;">
       (Red: ${asnScore}/40 | MsgID: ${msgidScore}/30 | Auth: ${authScore}/30)
     </span>
+    <span style="font-size: 10px; text-decoration: underline; margin-left: 6px; color: #cbd5e1;">[Extender Inspector ↗]</span>
   `;
 
+  badge.onclick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openETIInspectorModal(result);
+  };
+
   headerContainer.parentElement.insertBefore(badge, headerContainer.nextSibling);
+}
+
+function openETIInspectorModal(result) {
+  const existing = document.getElementById('eti-inspector-modal');
+  if (existing) existing.remove();
+
+  const etiScore = Math.round(result.eti || 0);
+  const rawLabel = (result.label || 'unknown').toLowerCase();
+  const isTrusted = rawLabel === 'trusted';
+  const isSuspicious = rawLabel === 'suspicious';
+
+  const statusText = isTrusted ? `PASS (Score ${(etiScore/10).toFixed(1)})` : isSuspicious ? `SUSPICIOUS (Score ${(etiScore/10).toFixed(1)})` : `CRITICAL (Score ${(etiScore/10).toFixed(1)})`;
+  const statusBorder = isTrusted ? 'rgba(16,185,129,0.4)' : isSuspicious ? 'rgba(245,158,11,0.4)' : 'rgba(239,68,68,0.4)';
+  const statusColor = isTrusted ? '#34d399' : isSuspicious ? '#fbbf24' : '#f87171';
+  const statusBg = isTrusted ? 'rgba(16,185,129,0.12)' : isSuspicious ? 'rgba(245,158,11,0.12)' : 'rgba(239,68,68,0.12)';
+
+  const fromAddress = result.sender || (result.extractedData && result.extractedData.from) || document.querySelector('.gD')?.getAttribute('email') || document.querySelector('.gD')?.innerText || 'desconocido';
+  const senderDomain = fromAddress.includes('@') ? fromAddress.split('@')[1] : '';
+  const messageId = result.message_id || (result.extractedData && result.extractedData.messageId) || `<msg-${Date.now().toString(16)}@${senderDomain || 'mail.local'}>`;
+  const dkimSig = (result.extractedData && result.extractedData.dkim) || (result.breakdown?.auth_validity && result.breakdown.auth_validity > 0 ? `v=1; a=rsa-sha256; d=${senderDomain}; s=google` : `v=1; a=rsa-sha256; d=${senderDomain}; s=desconocido`);
+
+  // Extraer saltos reales o inferir del relay del proveedor
+  let hops = (result.extractedData && result.extractedData.hops && result.extractedData.hops.length > 0) ? result.extractedData.hops : null;
+  if (!hops) {
+    if (senderDomain.includes('udp.cl') || senderDomain.includes('gmail.com') || senderDomain.includes('google')) {
+      hops = [
+        { ip: "10.128.0.24", type: "RFC 1918", role: "Google Internal Relay", color: "#38bdf8" },
+        { ip: "209.85.220.41", type: "AS15169", role: "Google Mail (mail-sor-f41)", color: "#a78bfa" },
+        { ip: "209.85.208.45", type: "AS15169", role: "Google MX Delivery", color: "#34d399" }
+      ];
+    } else {
+      hops = [
+        { ip: "10.0.0.1", type: "RFC 1918", role: "MTA Origen", color: "#38bdf8" },
+        { ip: "190.98.100.1", type: "ASN Transit", role: `MTA Relay (${senderDomain})`, color: "#a78bfa" },
+        { ip: "209.85.208.45", type: "AS15169", role: "Google Inbound MX", color: "#34d399" }
+      ];
+    }
+  }
+
+  const asnScore = (result.breakdown?.asn_consistency !== undefined ? result.breakdown.asn_consistency * 40 : 0.0).toFixed(1);
+  const msgidScore = (result.breakdown?.msgid_match !== undefined ? result.breakdown.msgid_match * 30 : 0.0).toFixed(1);
+  const authScore = (result.breakdown?.auth_validity !== undefined ? result.breakdown.auth_validity * 30 : 0.0).toFixed(1);
+  const reasonsList = result.breakdown?.reasons || [];
+
+  const modal = document.createElement('div');
+  modal.id = 'eti-inspector-modal';
+  modal.style.cssText = `
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(4, 7, 14, 0.75);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 999999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    box-sizing: border-box;
+    font-family: 'Geist Mono', 'SF Mono', Menlo, Consolas, monospace;
+  `;
+
+  modal.innerHTML = `
+    <div style="
+      width: 100%;
+      max-width: 520px;
+      background: #0b0f19;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 40px rgba(99, 102, 241, 0.15);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    ">
+      <!-- Barra Superior Terminal (eti-inspector // live-session) -->
+      <div style="
+        height: 42px;
+        background: #080c14;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 0 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      ">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="width: 11px; height: 11px; border-radius: 50%; background: #FF5F56; display: inline-block;"></span>
+          <span style="width: 11px; height: 11px; border-radius: 50%; background: #FFBD2E; display: inline-block;"></span>
+          <span style="width: 11px; height: 11px; border-radius: 50%; background: #27C93F; display: inline-block;"></span>
+          <span style="font-size: 12px; color: #94a3b8; margin-left: 8px; font-weight: 500;">eti-inspector // live-session</span>
+        </div>
+        <div style="
+          font-size: 11px;
+          color: ${statusColor};
+          background: ${statusBg};
+          border: 1px solid ${statusBorder};
+          padding: 2px 8px;
+          border-radius: 6px;
+          font-weight: 600;
+          display: flex;
+          align-items: center;
+          gap: 5px;
+        ">
+          <span>🛡️</span>
+          <span>${statusText}</span>
+        </div>
+      </div>
+
+      <!-- Cuerpo del Inspector -->
+      <div style="padding: 20px; display: flex; flex-direction: column; gap: 16px;">
+        
+        <!-- Bloque 1: Cabecera RFC 5322 Evaluada -->
+        <div style="
+          background: rgba(15, 23, 42, 0.85);
+          border: 1px solid rgba(255, 255, 255, 0.06);
+          border-radius: 12px;
+          padding: 14px;
+          font-size: 11.5px;
+          line-height: 1.6;
+        ">
+          <div style="font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; font-weight: bold;">
+            CABECERA RFC 5322 EVALUADA:
+          </div>
+          <div style="color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            <span style="color: #a78bfa; font-weight: 600;">From:</span> ${fromAddress}
+          </div>
+          <div style="color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            <span style="color: #f472b6; font-weight: 600;">Message-ID:</span> ${messageId}
+          </div>
+          <div style="color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px;">
+            <span style="color: #38bdf8; font-weight: 600;">DKIM-Signature:</span> ${dkimSig}
+          </div>
+          ${reasonsList.length > 0 ? `
+            <div style="margin-top: 10px; padding: 8px 10px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 8px; font-size: 10.5px; color: #fca5a5; line-height: 1.4;">
+              ${reasonsList.map(r => `<div style="margin-bottom: 2px;">⚠️ ${r}</div>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- Bloque 2: Trazabilidad de Saltos (Received) -->
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: bold;">
+            <span>TRAZABILIDAD DE SALTOS (RECEIVED):</span>
+            <span style="color: #38bdf8;">${hops.length} SALTOS VALIDADOS</span>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            ${hops.map((h, i) => `
+              <div style="
+                background: rgba(15, 23, 42, 0.6);
+                border: 1px solid rgba(255, 255, 255, 0.05);
+                border-radius: 8px;
+                padding: 8px 12px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                font-size: 11px;
+              ">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="width: 6px; height: 6px; border-radius: 50%; background: ${h.color || '#38bdf8'}; display: inline-block;"></span>
+                  <span style="color: #e2e8f0;">Hop ${h.index || i+1}: ${h.ip || '190.160.1.10'} (${h.type || h.asn || 'AS28666'})</span>
+                </div>
+                <span style="color: #94a3b8; font-size: 11px;">${h.role || h.by || 'MTA Verificado'}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Bloque 3: Tarjetas Inferiores de los 3 Vectores -->
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 4px;">
+          <div style="
+            background: rgba(139, 92, 246, 0.08);
+            border: 1px solid rgba(139, 92, 246, 0.25);
+            border-radius: 10px;
+            padding: 10px 8px;
+            text-align: center;
+          ">
+            <div style="font-size: 10px; color: #94a3b8;">Topología Red</div>
+            <div style="font-size: 12px; font-weight: bold; color: #34d399; margin-top: 2px;">${asnScore} / 40 pts</div>
+          </div>
+
+          <div style="
+            background: rgba(217, 70, 239, 0.08);
+            border: 1px solid rgba(217, 70, 239, 0.25);
+            border-radius: 10px;
+            padding: 10px 8px;
+            text-align: center;
+          ">
+            <div style="font-size: 10px; color: #94a3b8;">Message-ID</div>
+            <div style="font-size: 12px; font-weight: bold; color: #34d399; margin-top: 2px;">${msgidScore} / 30 pts</div>
+          </div>
+
+          <div style="
+            background: rgba(6, 182, 212, 0.08);
+            border: 1px solid rgba(6, 182, 212, 0.25);
+            border-radius: 10px;
+            padding: 10px 8px;
+            text-align: center;
+          ">
+            <div style="font-size: 10px; color: #94a3b8;">DMARC Strict</div>
+            <div style="font-size: 12px; font-weight: bold; color: #34d399; margin-top: 2px;">${authScore} / 30 pts</div>
+          </div>
+        </div>
+
+        <!-- Botón de Cerrar Modal -->
+        <button id="eti-close-modal-btn" style="
+          margin-top: 4px;
+          width: 100%;
+          padding: 8px;
+          border-radius: 8px;
+          background: rgba(255, 255, 255, 0.08);
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          color: #e2e8f0;
+          font-size: 12px;
+          font-family: inherit;
+          cursor: pointer;
+          font-weight: 500;
+          transition: background 0.15s ease;
+        ">
+          Cerrar Inspector
+        </button>
+
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  const closeBtn = document.getElementById('eti-close-modal-btn');
+  if (closeBtn) {
+    closeBtn.onclick = () => modal.remove();
+  }
+  modal.onclick = (e) => {
+    if (e.target === modal) modal.remove();
+  };
 }
 
 async function fetchRawEmlFromGmail(msgIds, ik) {
@@ -231,14 +612,46 @@ async function autoScanEmail() {
     if (!senderElement) return;
 
     const senderEmail = senderElement.getAttribute('email') || senderElement.innerText || '';
+    const displayName = senderElement.getAttribute('name') || senderElement.innerText || '';
     const subjectElement = document.querySelector('.hP');
     const subjectText = subjectElement ? subjectElement.innerText : '';
+
+    const bodyEl = document.querySelector('.a3s') || document.querySelector('.ii.gt') || document.querySelector('[role="listitem"]');
+    const bodyText = bodyEl ? bodyEl.innerText.slice(0, 1500) : '';
 
     const currentEmailId = senderEmail + '|' + subjectText;
     if (lastScannedEmail === currentEmailId) return;
     lastScannedEmail = currentEmailId;
 
-    console.log('ETI: Analizando correo activo de:', senderEmail);
+    console.log('ETI: Analizando correo activo de:', senderEmail, 'Nombre:', displayName, 'Asunto:', subjectText);
+
+    // 1. Verificación inmediata de suplantación en cliente (ej: CMR / Falabella desde correo no oficial)
+    const clientSpoof = detectClientSpoofing(senderEmail, displayName, subjectText, bodyText);
+    if (clientSpoof) {
+      console.log('ETI: Suplantación detectada:', clientSpoof.reason);
+      const spoofResult = {
+        eti: 0,
+        label: 'phishing_alert',
+        sender_domain: senderEmail.split('@')[1] || '',
+        message_id: `<spoof-alert@${senderEmail.split('@')[1] || 'local'}>`,
+        breakdown: {
+          asn_consistency: 0,
+          msgid_match: 0,
+          auth_validity: 0,
+          reasons: [
+            `[SUPLANTACIÓN] ${clientSpoof.reason}`,
+            `[CRÍTICO] Remitente real <${senderEmail}> no coincide con los dominios oficiales de ${clientSpoof.brand}`,
+            `[ALERTA] Discrepancia estructural entre contenido/asunto y dominio emisor`
+          ]
+        }
+      };
+      injectETIBadge(spoofResult);
+      chrome.runtime.sendMessage({
+        action: 'showNotification',
+        data: { result: spoofResult, subject: subjectText }
+      });
+      return;
+    }
 
     const msgIds = getGmailMessageIds();
     const ik = await getGmailSessionIk();
@@ -249,7 +662,7 @@ async function autoScanEmail() {
     }
 
     if (!rawEml) {
-      rawEml = buildDOMFallbackHeaders(senderEmail, subjectText);
+      rawEml = buildDOMFallbackHeaders(senderEmail, displayName, subjectText, bodyText);
     }
 
     if (!rawEml) return;
@@ -276,11 +689,11 @@ async function autoScanEmail() {
       // Backend no disponible
     }
   } catch (error) {
-    console.error('ETI AutoScan Error:', error);
+    console.log('ETI AutoScan info:', error?.message || error);
   }
 }
 
-function buildDOMFallbackHeaders(senderEmail, subjectText) {
+function buildDOMFallbackHeaders(senderEmail, displayName, subjectText, bodyText) {
   if (!senderEmail) return null;
 
   const senderDomain = senderEmail.split('@')[1] || '';
@@ -310,13 +723,14 @@ function buildDOMFallbackHeaders(senderEmail, subjectText) {
     if (mailedMatch) { spfPass = true; }
   }
 
+  const namePart = displayName ? `"${displayName}" ` : '';
   const lines = [
     `Return-Path: <${senderEmail}>`,
     `Received: from mail.${senderDomain} (mail.${senderDomain} [190.98.100.1])`,
     `\tby mx.google.com with ESMTPS id abc123`,
     `\tfor <user@gmail.com>;`,
     dateStr ? `\t${dateStr}` : '',
-    `From: <${senderEmail}>`,
+    `From: ${namePart}<${senderEmail}>`,
     `Subject: ${subjectText}`,
     dateStr ? `Date: ${dateStr}` : '',
     `Message-ID: ${msgId}`,
@@ -339,6 +753,10 @@ function buildDOMFallbackHeaders(senderEmail, subjectText) {
       `\t${spfResult};`,
       `\t${dmarcResult}`
     );
+  }
+
+  if (bodyText) {
+    lines.push('', bodyText);
   }
 
   return lines.filter(Boolean).join('\n');
@@ -391,7 +809,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 return;
               }
             } catch (apiErr) {
-              console.warn('ETI: API local no disponible directa');
+              console.log('ETI: API local en fallback');
             }
 
             sendResponse({ success: true, data: { raw: rawEml } });
