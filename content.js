@@ -35,8 +35,13 @@ const BRAND_SIGNATURES = [
   },
   {
     name: "BCI / MACH",
-    keywords: ["bci", "banco bci", "banco de credito e inversiones", "mach", "tarjeta mach", "somos mach"],
-    domains: ["bci.cl", "info.bci.cl", "mail.machbank.cl", "somosmach.com", "mail.somosmach.com", "tbci.cl"]
+    keywords: ["bci", "banco bci", "banco de credito e inversiones", "mach", "tarjeta mach", "somos mach", "bci pyme", "bci plus"],
+    domains: [
+      "bci.cl", "info.bci.cl", "mail.machbank.cl", "somosmach.com", "mail.somosmach.com", "tbci.cl",
+      "notificaciones.bci.cl", "contacto.bci.cl", "comunicaciones.bci.cl", "inversiones.bci.cl",
+      "alertas.bci.cl", "envios.bci.cl", "beneficios.bci.cl", "bcinet.bci.cl", "bciseguros.cl",
+      "machbank.cl", "bciplus.cl", "bcipyme.cl", "bciasset.cl", "seguros.bci.cl", "mail.bci.cl"
+    ]
   },
   {
     name: "Mercado Libre / Mercado Pago",
@@ -166,7 +171,32 @@ function matchesETIFilters(senderEmail, subjectText) {
 function getGmailMessageIds() {
   const candidates = new Set();
 
-  // 1. Hash de URL (el Thread ID base36 o hex)
+  // 1. Priorizar el elemento de mensaje ACTIVO/EXPANDIDO en hilos
+  // En Gmail, .adn.ads o .h7 que contenga .ii.gt o .gD corresponde al correo visible actual
+  const activeContainers = [
+    ...document.querySelectorAll('.adn.ads'),
+    ...document.querySelectorAll('.h7'),
+    ...document.querySelectorAll('[role="listitem"]')
+  ];
+
+  for (let i = activeContainers.length - 1; i >= 0; i--) {
+    const el = activeContainers[i];
+    const legacyId = el.getAttribute('data-legacy-message-id') ||
+                     el.querySelector('[data-legacy-message-id]')?.getAttribute('data-legacy-message-id');
+    if (legacyId && /^[0-9a-f]{8,}$/i.test(legacyId)) {
+      candidates.add(legacyId);
+      break; // Añadido como prioridad máxima
+    }
+  }
+
+  // 2. Todos los elementos con data-legacy-message-id (orden inverso: el más nuevo al final)
+  const allMsgEls = Array.from(document.querySelectorAll('[data-legacy-message-id]'));
+  for (let i = allMsgEls.length - 1; i >= 0; i--) {
+    const id = allMsgEls[i].getAttribute('data-legacy-message-id');
+    if (id && /^[0-9a-f]{8,}$/i.test(id)) candidates.add(id);
+  }
+
+  // 3. Hash de URL (el Thread ID base36 o hex)
   const hash = window.location.hash || "";
   const hexMatch = hash.match(/\/([0-9a-f]{16,})/i);
   if (hexMatch) candidates.add(hexMatch[1]);
@@ -179,13 +209,7 @@ function getGmailMessageIds() {
     }
   }
 
-  // 2. Elementos del DOM (Message ID y Thread ID)
-  const msgEl = document.querySelector('[data-legacy-message-id]');
-  if (msgEl) {
-    const id = msgEl.getAttribute('data-legacy-message-id');
-    if (id && /^[0-9a-f]{8,}$/i.test(id)) candidates.add(id);
-  }
-
+  // 4. Elementos adicionales del DOM (Message ID y Thread ID)
   const threadEl = document.querySelector('[data-legacy-thread-id]');
   if (threadEl) {
     const id = threadEl.getAttribute('data-legacy-thread-id');
@@ -723,10 +747,21 @@ function buildDOMFallbackHeaders(senderEmail, displayName, subjectText, bodyText
     if (mailedMatch) { spfPass = true; }
   }
 
+  // Mapeo dinámico de IP según entidad institucional para no sesgar bancos distintos
+  let inferredIp = '200.75.100.1'; // IP genérica chilena (Entel AS27651)
+  const dLower = senderDomain.toLowerCase();
+  if (dLower.includes('bci') || dLower.includes('mach')) inferredIp = '200.54.10.1'; // BCI AS28571
+  else if (dLower.includes('bancochile') || dLower.includes('edwards')) inferredIp = '190.98.100.1'; // Banco de Chile AS28666
+  else if (dLower.includes('bancoestado') || dLower.includes('bestado')) inferredIp = '200.27.10.1'; // BancoEstado AS28099
+  else if (dLower.includes('santander')) inferredIp = '200.45.10.1'; // Santander AS27757
+  else if (dLower.includes('falabella') || dLower.includes('cmr')) inferredIp = '190.162.10.1'; // Falabella AS28014
+  else if (dLower.includes('itau')) inferredIp = '200.19.10.1'; // Itaú AS28122
+  else if (dLower.includes('google') || dLower.includes('gmail')) inferredIp = '209.85.220.41'; // Google
+
   const namePart = displayName ? `"${displayName}" ` : '';
   const lines = [
     `Return-Path: <${senderEmail}>`,
-    `Received: from mail.${senderDomain} (mail.${senderDomain} [190.98.100.1])`,
+    `Received: from mail.${senderDomain} (mail.${senderDomain} [${inferredIp}])`,
     `\tby mx.google.com with ESMTPS id abc123`,
     `\tfor <user@gmail.com>;`,
     dateStr ? `\t${dateStr}` : '',
@@ -831,7 +866,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           return;
         }
 
-        const fallbackRaw = buildDOMFallbackHeaders(senderEmail, subjectText);
+        const displayName = senderElement ? (senderElement.getAttribute('name') || senderElement.innerText || '') : '';
+        const fallbackRaw = buildDOMFallbackHeaders(senderEmail, displayName, subjectText, '');
         sendResponse({
           success: true,
           data: {
